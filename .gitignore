@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+external/
+*_log.txt
+*stdout*.txt
+*.log
+results/cache/
+results/labels/
+results/models/*.pkl
+results/event_data/

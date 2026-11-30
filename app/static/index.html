@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生產排程系統</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="plant">軟包裝一廠</span>
+    <span class="sys">生產排程系統</span>
+  </div>
+  <div class="clock">
+    <span class="lbl">目前時間</span><span id="now" class="mono">--</span>
+  </div>
+  <div class="actions">
+    <span class="lbl">模擬推進</span>
+    <button data-adv="1">1 小時</button>
+    <button data-adv="8">1 班</button>
+    <button data-adv="24">1 天</button>
+    <button id="reset" class="ghost">重設</button>
+    <button id="demo" class="primary">示範情境</button>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="board">生產看板</button>
+  <button class="tab" data-tab="gantt">排程甘特圖</button>
+  <button class="tab" data-tab="event">異常登錄 / 重排</button>
+  <button class="tab" data-tab="orders">訂單</button>
+  <button class="tab" data-tab="dispatch">派工單</button>
+  <button class="tab" data-tab="history">版本紀錄</button>
+</nav>
+
+<main>
+  <section id="board" class="pane on">
+    <div class="board" id="boardGrid"></div>
+  </section>
+
+  <section id="gantt" class="pane">
+    <div class="legend">
+      <span><i class="sw done"></i>已完成</span>
+      <span><i class="sw plan"></i>已排定</span>
+      <span><i class="sw moved"></i>本版改機台</span>
+      <span><i class="sw late"></i>最後一道且遲交</span>
+      <span><i class="sw rush"></i>插單</span>
+      <span><i class="sw down"></i>停機</span>
+      <label class="range">顯示範圍
+        <select id="span"><option value="7">7 天</option><option value="14" selected>14 天</option><option value="30">30 天</option><option value="70">全部</option></select>
+      </label>
+    </div>
+    <div class="ganttWrap"><svg id="ganttSvg"></svg></div>
+  </section>
+
+  <section id="event" class="pane">
+    <div class="cols">
+      <form id="fBreak" class="card">
+        <h3>機台異常</h3>
+        <label>機台<select id="bMachine"></select></label>
+        <label>原因<select id="bReason"><option>故障</option><option>保養</option><option>缺料</option><option>品質停機</option></select></label>
+        <label>預估恢復（小時）<input id="bHours" type="number" min="1" step="1" value="12"></label>
+        <button type="submit" class="primary">登錄並產生方案</button>
+      </form>
+      <form id="fRush" class="card">
+        <h3>急單插入</h3>
+        <label>產品型號（1–26）<input id="rType" type="number" min="1" max="26" value="12"></label>
+        <label>米數<input id="rMeters" type="number" min="1000" step="1000" value="150000"></label>
+        <label>交期（天後）<input id="rDue" type="number" min="1" step="1" value="7"></label>
+        <button type="submit" class="primary">登錄並產生方案</button>
+      </form>
+      <div class="card">
+        <h3>重排偏好</h3>
+        <p class="hint">往左：盡量不動現場已安排的工作；往右：盡量保住交期。</p>
+        <div class="slider">
+          <span>穩定優先</span>
+          <input id="lam" type="range" min="0" max="4" step="1" value="2">
+          <span>交期優先</span>
+        </div>
+        <p class="hint">鎖定的訂單（訂單頁）不會被改機台或改順序（局部重排與全部重排都一樣），只會隨前面的工作順延。</p>
+      </div>
+    </div>
+    <div id="proposal"></div>
+  </section>
+
+  <section id="orders" class="pane">
+    <table class="grid" id="orderTable"></table>
+  </section>
+
+  <section id="dispatch" class="pane">
+    <div class="row"><label>機台<select id="dMachine"></select></label><button id="print" class="ghost">列印</button></div>
+    <table class="grid" id="dispatchTable"></table>
+  </section>
+
+  <section id="history" class="pane">
+    <table class="grid" id="versionTable"></table>
+    <h3>事件紀錄</h3>
+    <ul id="log" class="log"></ul>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

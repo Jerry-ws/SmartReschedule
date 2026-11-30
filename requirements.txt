@@ -1,0 +1,11 @@
+ortools==9.15.6755
+numpy
+pandas
+scipy
+scikit-learn
+lightgbm
+matplotlib
+openpyxl
+fastapi
+uvicorn[standard]
+pytest
