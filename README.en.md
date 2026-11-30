@@ -12,36 +12,44 @@ When a machine breaks down or a rush order arrives, a plant usually has two opti
 flowchart TD
     A["Machine down<br/>or rush order"] --> B["<b>Pick scope</b><br/>affected<br/>operations"]
     B --> C["<b>CP-SAT repair</b><br/>only the scope<br/>may change"]
-    C --> D{"Orders<br/>still late?"}
+    C --> D{"Still late and<br/>worth another<br/>round?"}
     D -- yes --> E["<b>Grow scope</b><br/>add operations<br/>of late orders"]
     E --> C
-    D -- no --> F["Publish new plan"]
+    D -- no --> F["Publish the<br/>best plan so far"]
 ```
 
 - **Pick scope**: a rule selects the operations to repair: those on the broken machine or starting soon during the downtime, those of orders that would be late under a plain right shift and start soon, those on other machines that could take over the broken machine's work, and those competing with the rush order for a machine. The rush order itself is always in scope.
 - **CP-SAT repair**: operations in scope may change machine and order. Operations outside keep their machine and order and can only move earlier or later in time.
-- **Grow scope**: if orders are still late, add their operations and the operations on the machines they use, then solve again, for up to 3 rounds. The first round gets half of the time budget.
+- **Grow scope**: if orders are still late, add their operations and the operations on the machines they use, then solve again. The first round gets half of the time budget and each later round a quarter. The search stops and publishes the best plan so far as soon as no order is late, 3 rounds are done, the time is used up, there are no operations left to add, a round brings no improvement, or tardiness improves by less than 1%.
 
 ### CP-SAT objective
 
 ```
-cost = Σ order weight × tardiness + λ × changes
+cost    = Σ_j w_j × T_j + λ × changes
+
+T_j     = max(0, C_j − d_j)
+changes = Σ_o φ_o × p̄ × [o moved to another machine] + Σ_(a,b) φ_b × p̄ × [a and b no longer in the original order]
+φ_o     = exp(−max(0, S_o − t) / 2L)
 ```
 
-| Term | Meaning |
+| Symbol | Meaning |
 |---|---|
-| tardiness | how far an order finishes past its due date |
-| changes | operations that move to another machine or change order; changes closer to now weigh more: e^(−time from now ÷ 2 shifts) |
-| λ | weight on changes. ARS uses 0.3; full rescheduling uses 0.01, so changes only break ties |
+| C_j, d_j, w_j | completion time, due date and weight of order j |
+| T_j | tardiness of order j |
+| (a, b) | two operations that were back to back on the same machine in the published plan |
+| S_o, t, L | planned start of operation o, current time, length of one shift |
+| φ_o | time weight: a change closer to now costs more |
+| p̄ | mean processing time, so that changes and tardiness are in the same units |
+| λ | weight on changes. ARS uses 0.3; full rescheduling uses 0.01, so tardiness dominates and changes carry only a small weight |
 
-Every method starts its search from the right-shift plan, so even when time runs out it is never worse than pushing everything back.
+Every method uses the right-shift plan as its search starting point; if the solver finds no plan in time, the right-shift plan is published as a fallback.
 
 ### Learned versions
 
 Two versions with LightGBM were also tried:
 
 - **Predict the scope operation by operation**: the model decides which operations go into the scope. Mean weighted tardiness came out 15% higher than the rule version, so it was dropped.
-- **Pick a repair action per event**: predict the best of 8 actions (right shift, ARS, four match-up windows, a soft scope, full rescheduling). On the test scenarios it made 11% fewer changes than rule-based ARS (p = 0.003), with no difference in tardiness (p = 0.23).
+- **Pick a repair action per event**: predict the best of 8 actions (right shift, ARS, four match-up windows, a soft scope, full rescheduling). On the test scenarios it made 11% fewer changes than rule-based ARS (p = 0.003), with no significant difference observed in tardiness (p = 0.23).
 
 ## Data
 
@@ -52,21 +60,21 @@ Two versions with LightGBM were also tried:
 
 ## Results
 
-6 instances × 15 test scenarios, 90 pairs. All methods see the same breakdowns, rush orders and processing noise, with 1 s of solver time per event:
+6 instances × 15 test scenarios, 90 pairs. All methods see the same breakdowns, rush orders and processing noise. Each repair gets 1 s of solver time; the two-stage method gets 1 s per stage; when the solver finds no plan, up to 2 more seconds go into a fallback plan:
 
 | ARS vs | Weighted tardiness | Changed operations | Changes within the current shift |
 |---|---|---|---|
 | Full rescheduling | +2.7% (not significant) | **−47%** | **−28%** |
 | Two-stage (fewest late, then fewest changes) | 0% (not significant) | **−41%** | −11% (not significant) |
 | Classic match-up | 0% (not significant) | **−11%** | **−20%** |
-| Weighted stability (λ = 1) | **−6.7%** | **−23%** | +50% (more) |
+| Weighted stability (λ = 1) | **−6.7%** | **−23%** | +50% (more, significant) |
 | Right shift | **−37%** | — | — |
 
-Percentages: the relative change in each of the 90 pairs, median (pairs where the other method made zero changes are left out). Bold: Wilcoxon signed-rank test p < 0.05.
+Percentages: the relative change in each of the 90 pairs, median (pairs where the other method made zero changes are left out). Bold: Wilcoxon signed-rank test p < 0.05 (unadjusted for multiple comparisons); "not significant" means no significant difference was observed, not that the methods are proven equal.
 
 ![Test results](docs/img/mk_results_en.png)
 
-- In short: tardiness on par with full rescheduling, with almost half as many changes on the floor and 28% fewer changes in the current shift.
+- In short: tardiness comparable to full rescheduling (no significant difference), with almost half as many changes on the floor and 28% fewer changes in the current shift.
 - Weighted stability with λ = 1 protects the current shift best but has more tardiness; ARS has less tardiness and fewer changes overall, at the cost of more changes in the current shift.
 - Right shift changes nothing, but its weighted tardiness is higher (ARS is 37% lower).
 - Packaging plant (10 scenarios): on average 58% fewer changes than full rescheduling and 8% more weighted tardiness; neither is significant.
@@ -119,11 +127,12 @@ Open http://localhost:8011 and press 示範情境 (demo scenario) at the top rig
 pip install -r requirements.txt
 python -m pytest -q tests                     # unit tests
 python experiments/run_eval.py mk             # main test (90 runs)
+python experiments/run_eval.py final          # learned version: one action per event (90 runs)
 python experiments/analyze.py results/eval_mk.csv --target ars_rule
 python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results_en.png en
 ```
 
-`run_eval.py mk` also runs the learned version, which needs trained models first: `make_labels.py` → `train_models.py` (per operation) and `make_event_data.py` → `train_selector.py` (per event); usage is at the top of each script.
+Both `run_eval.py` runs need trained models first: `mk` uses the per-operation model (`make_labels.py` → `train_models.py`) and `final` uses the per-event selector (`make_event_data.py` → `train_selector.py`); usage is at the top of each script.
 
 Main code: `src/smartreschedule/solver.py` (CP-SAT model), `policies.py` (ARS and baselines), `selector.py` (learned version), `sim.py` (shop-floor execution), `app/` (web app).
 
