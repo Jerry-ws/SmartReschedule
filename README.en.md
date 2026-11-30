@@ -123,6 +123,8 @@ python experiments/analyze.py results/eval_mk.csv --target ars_rule
 python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results_en.png en
 ```
 
+`run_eval.py mk` also runs the learned version, which needs trained models first: `make_labels.py` → `train_models.py` (per operation) and `make_event_data.py` → `train_selector.py` (per event); usage is at the top of each script.
+
 Main code: `src/smartreschedule/solver.py` (CP-SAT model), `policies.py` (ARS and baselines), `selector.py` (learned version), `sim.py` (shop-floor execution), `app/` (web app).
 
 ## Data sources

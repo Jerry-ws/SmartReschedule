@@ -1,7 +1,7 @@
 """SmartReschedule shop-floor web app (single plant, in-memory).
 
-  ..\\.venv\\Scripts\\python -m uvicorn app.server:app --port 8000   (run inside SmartReschedule/)
-then open http://localhost:8000
+  ..\\.venv\\Scripts\\python -m uvicorn app.server:app --port 8011
+then open http://localhost:8011
 """
 from __future__ import annotations
 

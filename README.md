@@ -123,6 +123,8 @@ python experiments/analyze.py results/eval_mk.csv --target ars_rule
 python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results.png
 ```
 
+`run_eval.py mk` 也會跑學習版，需要先訓練模型：`make_labels.py` → `train_models.py`（逐工序），`make_event_data.py` → `train_selector.py`（每次事件選方式），用法寫在各檔開頭。
+
 主要程式：`src/smartreschedule/solver.py`（CP-SAT 模型）、`policies.py`（ARS 與各對照方法）、`selector.py`（學習版）、`sim.py`（現場執行模擬）、`app/`（排程網頁）。
 
 ## 資料來源

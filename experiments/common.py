@@ -69,19 +69,7 @@ def _job(args):
     from smartreschedule.selector import ACTIONS, Selector, els_policy, oracle_policy
     model = pickle.loads(Path(model_path).read_bytes()) if model_path else None
     inst, plan, C0 = get_initial(name)
-    from smartreschedule.alns import alns as _alns
-    opm = pickle.loads((RESULTS / "models" / "lightgbm.pkl").read_bytes()) if (RESULTS / "models" / "lightgbm.pkl").exists() else None
-    extra = {f"alns_l{l}": _alns(lam=l, op_model=opm, name=f"alns_l{l}") for l in (0.1, 0.3, 1.0)}
-    extra["alns_nolearn"] = _alns(lam=0.3, op_model=None, name="alns_nolearn")
-    from smartreschedule.robust import rars as _rars
-    extra["rars"] = _rars(lam=0.3)
-    extra["rars_l0.1"] = _rars(lam=0.1)
-    extra["rars_q2"] = _rars(lam=0.3, quantiles=(0.5, 0.8))
-    extra["alns_nosa"] = _alns(lam=0.3, op_model=opm, t0_temp=0.0, name="alns_nosa")
-    # head-room reference only (NOT a fair competitor): full re-optimisation with 30 s per event
-    from smartreschedule.policies import weighted as _weighted
-    _full = _weighted(0.01)
-    extra["full_30s"] = lambda i, st, new, budget, workers=8, seed=0, **k: _full(i, st, new, 30.0, workers, seed)
+    extra = {}
     if isinstance(model, Selector) or (model is not None and hasattr(model, "choose")):
         pols = make_policies(None)
         pols["els"] = els_policy(model, lambda i: C0)

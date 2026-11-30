@@ -215,8 +215,6 @@ def windowed(k, lam, scope_k=None, name="w"):
 
 
 def make_policies(model=None, theta_ml=0.5):
-    from .repair_search import repair_search
-
     P = {
         "rightshift": rightshift,
         "full": weighted(0.01),
@@ -233,10 +231,6 @@ def make_policies(model=None, theta_ml=0.5):
         "ars_w1": ars(rule_scores, theta=0.5, name="ars_w1", model_window=1.0),
         "full_w": windowed(0.75, 0.01, name="full_w"),
         "matchup_w": windowed(0.75, 0.1, scope_k=0.5, name="matchup_w"),
-        # Experimental execution-scored policies; published policies above are unchanged.
-        "repair_ls": repair_search(name="repair_ls"),
-        "repair_hybrid": repair_search(cp_fraction=0.5, name="repair_hybrid"),
-        "repair_ls_tard": repair_search(lam=0.0, name="repair_ls_tard"),
     }
     if model is not None:
         f = lambda rem, X: model.predict_proba(X)[:, 1]
