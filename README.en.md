@@ -10,7 +10,7 @@ When a machine breaks down or a rush order arrives, a plant usually has two opti
 
 ```mermaid
 flowchart TD
-    A["Machine down<br/>or rush order"] --> B["<b>Pick scope</b><br/>affected operations"]
+    A["Machine down<br/>or rush order"] --> B["<b>Pick scope</b><br/>affected<br/>operations"]
     B --> C["<b>CP-SAT repair</b><br/>only the scope<br/>may change"]
     C --> D{"Orders<br/>still late?"}
     D -- yes --> E["<b>Grow scope</b><br/>add operations<br/>of late orders"]
