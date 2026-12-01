@@ -18,7 +18,19 @@ flowchart TD
     D -- no --> F["Publish the<br/>best plan so far"]
 ```
 
-- **Pick scope**: a rule selects the operations to repair: those on the broken machine or starting soon during the downtime, those of orders that would be late under a plain right shift and start soon, those on other machines that could take over the broken machine's work, and those competing with the rush order for a machine. The rush order itself is always in scope.
+**Scope rules** ("starting soon" means within a few average operation times):
+
+| Which operations | Why |
+|---|---|
+| Planned on the broken machine during the downtime | The machine is down, so the original plan cannot run |
+| On the broken machine and starting right around the repair | They get pushed back by the delayed work |
+| Of orders that would be late under a plain right shift and start soon | Due-date risk, so handle them first |
+| On machines that can take over the broken machine's work, starting soon | They may need to make room for that work |
+| Sharing a machine with the rush order, starting soon | Their order may need to change so the rush order fits in |
+| The rush order itself | It must be scheduled |
+
+The selected operations form the first repair scope. Then:
+
 - **CP-SAT repair**: operations in scope may change machine and order. Operations outside keep their machine and order and can only move earlier or later in time.
 - **Grow scope**: if orders are still late, add their operations and the operations on the machines they use, then solve again. The first round gets half of the time budget and each later round a quarter. The search stops and publishes the best plan so far as soon as no order is late, 3 rounds are done, the time is used up, there are no operations left to add, a round brings no improvement, or tardiness improves by less than 1%.
 
