@@ -6,6 +6,8 @@ When a machine breaks down or a rush order arrives, a plant usually has two opti
 
 **ARS** (Adaptive Repair Scope) repairs only the part that needs repairing. It picks the operations hit by the disruption and lets CP-SAT reschedule only those; every other operation keeps its machine and its order. If some orders are still late, the scope grows automatically.
 
+**LightGBM repair selector**: at each breakdown a model picks one of 8 repair actions, cutting changes by another 11% compared with ARS.
+
 ## Method
 
 ```mermaid
@@ -56,12 +58,13 @@ changes = Σ_o φ_o × p̄ × [o moved to another machine] + Σ_(a,b) φ_b × p�
 
 Every method uses the right-shift plan as its search starting point; if the solver finds no plan in time, the right-shift plan is published as a fallback.
 
-### Learned versions
+### Adding LightGBM
 
-Two versions with LightGBM were also tried:
+Rule-based ARS handles every breakdown the same way. Some breakdowns only need a right shift, others need a wide repair, so two LightGBM approaches were tried:
 
-- **Predict the scope operation by operation**: the model decides which operations go into the scope. Mean weighted tardiness came out 15% higher than the rule version, so it was dropped.
-- **Pick a repair action per event**: predict the best of 8 actions (right shift, ARS, four match-up windows, a soft scope, full rescheduling). On the test scenarios it made 11% fewer changes than rule-based ARS (p = 0.003), with no significant difference observed in tardiness (p = 0.23).
+- **Scope predictor (per operation)**: the model replaces the rules and decides, operation by operation, what goes into the scope. It did worse than the rules (see Results) and was dropped.
+- **Repair selector (per event)**: when a breakdown happens, the model looks at features of the event (how long the machine is down, how many operations are affected, how many orders would be late, and so on) and picks one of 8 actions: right shift, rule-based ARS, four match-up windows of different size, a soft scope, or full rescheduling.
+  - Training: at every breakdown in the training scenarios, all 8 actions are actually solved and their tardiness and changes recorded; the model learns which action gives the lowest "tardiness + 0.3 × p̄ × changes".
 
 ## Data
 
@@ -91,13 +94,30 @@ Percentages: the relative change in each of the 90 pairs, median (pairs where th
 - Right shift changes nothing, but its weighted tardiness is higher (ARS is 37% lower).
 - Packaging plant (10 scenarios): on average 58% fewer changes than full rescheduling and 8% more weighted tardiness; neither is significant.
 
+### LightGBM repair selector
+
+A separate run on the same 90 test scenarios compares the selector with the other methods:
+
+| Selector vs | Weighted tardiness | Changed operations | Changes within the current shift |
+|---|---|---|---|
+| Rule-based ARS | +2.4% (not significant) | **−11%** | 0% (not significant) |
+| Full rescheduling | +3.2% (not significant) | **−54%** | **−18%** |
+| Two-stage | +0.6% (not significant) | **−46%** | 0% (not significant) |
+| Classic match-up | +0.4% (not significant) | **−24%** | 0% (not significant) |
+| Weighted stability (λ = 1) | **−2.7%** | **−37%** | +24% (more, significant) |
+| Right shift | **−35%** | — | — |
+
+Percentages and bold are computed as in the table above. Because this is a separate run, rule-based ARS vs full rescheduling comes out at −49% changes and −20% in the current shift here, slightly different from the table above.
+
+**The scope predictor (per operation) was dropped**: against rule-based ARS it had 2.9% more weighted tardiness (15% more on average) and 24% more changes, both significantly worse. It made 11% fewer changes in the current shift, but overall it did not pay off.
+
 <details>
 <summary>Mean of every method (90 runs)</summary>
 
 | Method | Weighted tardiness | Late orders | Changed ops | Changes in current shift | Machine changes | Mean solve time (s) |
 |---|---|---|---|---|---|---|
 | **ARS** (this project) | 1450 | 11.9 | 71 | 11.4 | 12.5 | 0.7 |
-| ARS, learned scope per operation | 1668 | 12.1 | 96 | 8.3 | 17.8 | 0.6 |
+| LightGBM scope predictor (per operation) | 1668 | 12.1 | 96 | 8.3 | 17.8 | 0.6 |
 | Full rescheduling | 1463 | 11.4 | 148 | 14.3 | 37.3 | 0.8 |
 | Two-stage | 1476 | 11.8 | 126 | 11.6 | 22.1 | 1.6 |
 | Classic match-up | 1441 | 11.8 | 77 | 12.8 | 13.6 | 0.7 |
@@ -139,14 +159,14 @@ Open http://localhost:8011 and press 示範情境 (demo scenario) at the top rig
 pip install -r requirements.txt
 python -m pytest -q tests                     # unit tests
 python experiments/run_eval.py mk             # main test (90 runs)
-python experiments/run_eval.py final          # learned version: one action per event (90 runs)
+python experiments/run_eval.py final          # LightGBM repair selector (90 runs)
 python experiments/analyze.py results/eval_mk.csv --target ars_rule
 python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results_en.png en
 ```
 
 Both `run_eval.py` runs need trained models first: `mk` uses the per-operation model (`make_labels.py` → `train_models.py`) and `final` uses the per-event selector (`make_event_data.py` → `train_selector.py`); usage is at the top of each script.
 
-Main code: `src/smartreschedule/solver.py` (CP-SAT model), `policies.py` (ARS and baselines), `selector.py` (learned version), `sim.py` (shop-floor execution), `app/` (web app).
+Main code: `src/smartreschedule/solver.py` (CP-SAT model), `policies.py` (ARS and baselines), `selector.py` (LightGBM repair selector), `sim.py` (shop-floor execution), `app/` (web app).
 
 ## Data sources
 
