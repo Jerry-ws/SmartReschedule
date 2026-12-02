@@ -166,6 +166,8 @@ python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results_en.png
 
 Both `run_eval.py` runs need trained models first: `mk` uses the per-operation model (`make_labels.py` → `train_models.py`) and `final` uses the per-event selector (`make_event_data.py` → `train_selector.py`); usage is at the top of each script.
 
+Each CP-SAT repair has a 1 s time limit (4 threads by default), so numbers vary slightly with machine speed. The results here were run on Windows 11, Python 3.13, an Intel i7-13620H and 16 GB RAM.
+
 Main code: `src/smartreschedule/solver.py` (CP-SAT model), `policies.py` (ARS and baselines), `selector.py` (LightGBM repair selector), `sim.py` (shop-floor execution), `app/` (web app).
 
 ## Data sources

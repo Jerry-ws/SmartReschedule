@@ -166,6 +166,8 @@ python experiments/plot_readme.py results/eval_mk.csv docs/img/mk_results.png
 
 兩個 `run_eval.py` 都要先訓練模型：`mk` 用到逐工序的模型（`make_labels.py` → `train_models.py`），`final` 用到每次事件的選擇器（`make_event_data.py` → `train_selector.py`），用法寫在各檔開頭。
 
+CP-SAT 每次重排有 1 秒的計算時間上限（預設 4 個執行緒），所以在不同電腦上，數字會隨速度略有不同。本專案的結果是在 Windows 11、Python 3.13、Intel i7-13620H、16 GB RAM 上跑出來的。
+
 主要程式：`src/smartreschedule/solver.py`（CP-SAT 模型）、`policies.py`（ARS 與各對照方法）、`selector.py`（LightGBM 修復方式選擇器）、`sim.py`（現場執行模擬）、`app/`（排程網頁）。
 
 ## 資料來源
